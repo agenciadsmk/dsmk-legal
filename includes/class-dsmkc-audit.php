@@ -17,8 +17,9 @@
  *        - como visitante anónimo SIN consentimiento → rastreadores ejecutables,
  *          cookies no técnicas enviadas por el servidor, recursos de terceros
  *          cargados antes de consentir (IP enviada a terceros), Google Fonts
- *          externas, presencia del banner y de los enlaces legales, formularios
- *          que recogen datos y si informan de la privacidad;
+ *          externas, presencia del banner, del acceso permanente al panel de
+ *          cookies (botón flotante o enlace; 2.4.3) y de los enlaces legales,
+ *          formularios que recogen datos y si informan de la privacidad;
  *        - como escáner (cabecera secreta, sin bloqueos) → servicios presentes.
  *     3. Los servicios detectados se incorporan al inventario (DSMKC_Scanner).
  *     4. Se calculan las comprobaciones (DSMKC_Report) y una puntuación.
@@ -208,6 +209,7 @@ final class DSMKC_Audit {
 			'cookies'        => array(),
 			'bad_cookies'    => array(),
 			'banner'         => false,
+			'settings_access' => '',
 			'legal_links'    => array(),
 			'missing_links'  => array(),
 			'forms'          => array(),
@@ -234,8 +236,12 @@ final class DSMKC_Audit {
 			}
 		}
 
-		// Banner y botón para cambiar el consentimiento.
+		// Banner.
 		$page['banner'] = false !== strpos( $html, 'id="dsmkc-root"' );
+
+		// Acceso permanente al panel de cookies (2.4.3): antes se daba por hecho con el ajuste
+		// del botón flotante; ahora se comprueba en el HTML de cada página.
+		$page['settings_access'] = self::settings_access( $html );
 
 		// Enlaces a los documentos legales (acceso permanente y fácil, art. 10 LSSI).
 		foreach ( DSMKC_Documents::enabled() as $type => $doc ) {
@@ -257,6 +263,33 @@ final class DSMKC_Audit {
 		$page['external'] = $external['hosts'];
 		$page['google_fonts'] = $external['google_fonts'];
 		return $page;
+	}
+
+	/**
+	 * Acceso permanente al panel de cookies que ofrece una página.
+	 *
+	 * Busca lo mismo que escucha `dsmkc-consent.js`: el botón flotante del plugin o
+	 * un elemento que abra el panel (enlace a «#dsmk-cookies» o «#dsmkc-ajustes», o
+	 * clase «dsmkc-open-settings»). Solo se miran atributos de etiquetas: una regla de
+	 * CSS o una cadena de JavaScript que nombre esas clases no cuenta. Admite atributos
+	 * sin comillas (HTML minificado).
+	 *
+	 * @since  2.4.3
+	 * @param  string $html HTML de la página tal como la recibe un visitante.
+	 * @return string 'boton' | 'enlace' | '' (ninguno).
+	 */
+	public static function settings_access( $html ) {
+		$html = (string) $html;
+		if ( preg_match( '/<button\b[^>]*\bclass\s*=\s*["\'][^"\']*(?<![\w-])dsmkc-revisit(?=[\s"\'])/i', $html ) ) {
+			return 'boton';
+		}
+		if ( preg_match( '/<a\b[^>]*\bhref\s*=\s*["\']?[^"\'\s>]*#(?:dsmk-cookies|dsmkc-ajustes)(?=["\'\s>])/i', $html ) ) {
+			return 'enlace';
+		}
+		if ( preg_match( '/<[a-z][a-z0-9]*\b[^>]*\bclass\s*=\s*(?:"[^"]*(?<![\w-])dsmkc-open-settings(?![\w-])[^"]*"|\'[^\']*(?<![\w-])dsmkc-open-settings(?![\w-])[^\']*\'|dsmkc-open-settings(?=[\s>]))/i', $html ) ) {
+			return 'enlace';
+		}
+		return '';
 	}
 
 	/**
@@ -449,7 +482,7 @@ final class DSMKC_Audit {
 	 * @return array
 	 */
 	public static function totals( array $record ) {
-		$t = array( 'pages' => 0, 'errors' => 0, 'leaks' => 0, 'bad_cookies' => 0, 'without_banner' => 0, 'missing_links' => 0, 'forms' => 0, 'forms_without_privacy' => 0, 'external_hosts' => array(), 'google_fonts' => false, 'services' => array(), 'avg_ms' => 0 );
+		$t = array( 'pages' => 0, 'errors' => 0, 'leaks' => 0, 'bad_cookies' => 0, 'without_banner' => 0, 'access_button' => 0, 'access_link' => 0, 'without_access' => 0, 'missing_links' => 0, 'forms' => 0, 'forms_without_privacy' => 0, 'external_hosts' => array(), 'google_fonts' => false, 'services' => array(), 'avg_ms' => 0 );
 		$ms = 0;
 		foreach ( $record['pages'] as $page ) {
 			++$t['pages'];
@@ -461,6 +494,10 @@ final class DSMKC_Audit {
 			$t['leaks']         += count( $page['leaks'] );
 			$t['bad_cookies']   += count( $page['bad_cookies'] );
 			$t['without_banner'] += $page['banner'] ? 0 : 1;
+			$access              = isset( $page['settings_access'] ) ? $page['settings_access'] : '';
+			$t['access_button']  += 'boton' === $access ? 1 : 0;
+			$t['access_link']    += 'enlace' === $access ? 1 : 0;
+			$t['without_access'] += '' === $access ? 1 : 0;
 			$t['missing_links'] += count( $page['missing_links'] );
 			foreach ( $page['forms'] as $form ) {
 				++$t['forms'];
@@ -480,6 +517,65 @@ final class DSMKC_Audit {
 		$t['avg_ms'] = $ok_pages ? (int) round( $ms / $ok_pages ) : 0;
 		ksort( $t['external_hosts'] );
 		return $t;
+	}
+
+	/**
+	 * Cómo se llega al panel de cookies según lo visto en las páginas de una auditoría.
+	 *
+	 * @since  2.4.3
+	 * @param  array $totals Totales de la auditoría (`totals()`).
+	 * @return string 'boton' (en todas) | 'enlace' (en todas) | 'mixto' (botón en unas y enlace
+	 *                en otras, ninguna sin acceso) | 'parcial' (alguna página sin acceso) |
+	 *                '' (auditoría anterior a la 2.4.3 o sin páginas válidas: no hay dato).
+	 */
+	public static function access_mode( array $totals ) {
+		if ( ! isset( $totals['without_access'], $totals['access_button'], $totals['access_link'] ) ) {
+			return '';
+		}
+		$button = (int) $totals['access_button'];
+		$link   = (int) $totals['access_link'];
+		if ( ! $button && ! $link && ! $totals['without_access'] ) {
+			return '';
+		}
+		if ( $totals['without_access'] ) {
+			return 'parcial';
+		}
+		if ( $button && $link ) {
+			return 'mixto';
+		}
+		return $button ? 'boton' : 'enlace';
+	}
+
+	/**
+	 * Descripción legible del acceso al panel de cookies de una auditoría (evidencia del informe).
+	 *
+	 * @since  2.4.3
+	 * @param  array $totals Totales de la auditoría (`totals()`).
+	 * @return string Texto sin escapar; '' si la auditoría no tiene el dato.
+	 */
+	public static function access_label( array $totals ) {
+		$mode = self::access_mode( $totals );
+		if ( '' === $mode ) {
+			return '';
+		}
+		$button = (int) $totals['access_button'];
+		$link   = (int) $totals['access_link'];
+		$none   = (int) $totals['without_access'];
+		$pages  = $button + $link + $none;
+		if ( 'boton' === $mode ) {
+			/* translators: %d: páginas analizadas. */
+			return sprintf( _n( 'Botón flotante en la única página analizada.', 'Botón flotante en las %d páginas analizadas.', $pages, 'dsmk-legal' ), $pages );
+		}
+		if ( 'enlace' === $mode ) {
+			/* translators: %d: páginas analizadas. */
+			return sprintf( _n( 'Enlace que abre el panel («#dsmk-cookies») en la única página analizada.', 'Enlace que abre el panel («#dsmk-cookies») en las %d páginas analizadas.', $pages, 'dsmk-legal' ), $pages );
+		}
+		if ( 'mixto' === $mode ) {
+			/* translators: 1: páginas con botón, 2: páginas con enlace. */
+			return sprintf( __( 'Botón flotante en %1$d páginas y enlace que abre el panel en %2$d; ninguna sin acceso.', 'dsmk-legal' ), $button, $link );
+		}
+		/* translators: 1: páginas sin acceso, 2: páginas analizadas. */
+		return sprintf( __( '%1$d de %2$d páginas sin botón flotante ni enlace que abra el panel: desde ellas solo se llega por la política de cookies. Activa el botón flotante o enlaza «#dsmk-cookies» en el pie.', 'dsmk-legal' ), $none, $pages );
 	}
 
 	/**
@@ -505,7 +601,14 @@ final class DSMKC_Audit {
 
 		$c( 'server_cookies', 'cookies', __( 'El servidor no envía cookies no técnicas a visitantes nuevos', 'dsmk-legal' ), $t['bad_cookies'] ? 'fail' : 'ok', $t['bad_cookies'] ? sprintf( __( '%d cookies no técnicas o sin clasificar en las cabeceras. Ver detalle por página.', 'dsmk-legal' ), $t['bad_cookies'] ) : __( 'Solo cookies técnicas (o ninguna) antes de consentir.', 'dsmk-legal' ), 'LSSI art. 22.2' );
 
-		$c( 'banner_all', 'cookies', __( 'El banner y el botón para cambiar el consentimiento están en todas las páginas', 'dsmk-legal' ), $t['without_banner'] ? 'fail' : 'ok', $t['without_banner'] ? sprintf( _n( '%d página sin el banner (¿plantilla sin wp_footer() o excluida?).', '%d páginas sin el banner (¿plantilla sin wp_footer() o excluida?).', $t['without_banner'], 'dsmk-legal' ), $t['without_banner'] ) : __( 'Presente en todas las páginas analizadas.', 'dsmk-legal' ), 'AEPD · RGPD art. 7.3' );
+		$c( 'banner_all', 'cookies', __( 'El banner está en todas las páginas', 'dsmk-legal' ), $t['without_banner'] ? 'fail' : 'ok', $t['without_banner'] ? sprintf( _n( '%d página sin el banner (¿plantilla sin wp_footer() o excluida?).', '%d páginas sin el banner (¿plantilla sin wp_footer() o excluida?).', $t['without_banner'], 'dsmk-legal' ), $t['without_banner'] ) : __( 'Presente en todas las páginas analizadas.', 'dsmk-legal' ), 'AEPD · RGPD art. 7.3' );
+
+		// 2.4.3: el acceso permanente al panel se comprueba página a página. «Revisar» y no «No cumple»
+		// cuando falta en alguna: la política de cookies, enlazada desde todas, sigue abriendo el panel.
+		$mode = self::access_mode( $t );
+		if ( '' !== $mode ) {
+			$c( 'settings_access', 'cookies', __( 'Acceso permanente al panel de cookies desde todas las páginas', 'dsmk-legal' ), 'parcial' === $mode ? 'warn' : 'ok', self::access_label( $t ), 'RGPD art. 7.3 · AEPD' );
+		}
 
 		$c( 'legal_links', 'legal', __( 'Enlaces a los textos legales accesibles desde todas las páginas', 'dsmk-legal' ), $t['missing_links'] ? 'warn' : 'ok', $t['missing_links'] ? sprintf( _n( 'Falta %d enlace. Añade [dsmk_enlaces_legales] al pie de la web.', 'Faltan %d enlaces. Añade [dsmk_enlaces_legales] al pie de la web.', $t['missing_links'], 'dsmk-legal' ), $t['missing_links'] ) : __( 'Todos los documentos activos enlazados en todas las páginas.', 'dsmk-legal' ), 'LSSI art. 10 · RGPD art. 12' );
 

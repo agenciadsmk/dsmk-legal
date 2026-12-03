@@ -839,6 +839,56 @@ dsmkc_test_setup();
 ok( false !== strpos( DSMKC_Legal::banner_texts()['text'], 'Pueden instalarlas: Google Ireland Limited.' ), 'Proveedor sin punto final: la frase termina en punto, como siempre' );
 
 /* ------------------------------------------------------------------ */
+echo "\n[21] Acceso permanente al panel de cookies en la auditoría y en la declaración (2.4.3)\n";
+$btn = '<div id="dsmkc-root"><button type="button" class="dsmkc-revisit dsmkc-revisit--derecha" data-dsmkc-action="settings" hidden></button></div>';
+ok( 'boton' === DSMKC_Audit::settings_access( '<html><body>' . $btn . '</body></html>' ), 'Detecta el botón flotante del plugin' );
+ok( 'enlace' === DSMKC_Audit::settings_access( '<footer><a href="#dsmk-cookies">Configurar cookies</a></footer>' ) && 'enlace' === DSMKC_Audit::settings_access( '<a class="menu-item" href="https://ejemplo.es/contacto/#dsmkc-ajustes">Cookies</a>' ), 'Detecta el enlace a «#dsmk-cookies» y a «#dsmkc-ajustes»' );
+ok( 'enlace' === DSMKC_Audit::settings_access( '<span role="button" class="pie__enlace dsmkc-open-settings">Cookies</span>' ) && 'enlace' === DSMKC_Audit::settings_access( "<button class='dsmkc-open-settings'>Cookies</button>" ), 'Detecta la clase «dsmkc-open-settings» en cualquier elemento' );
+ok( 'enlace' === DSMKC_Audit::settings_access( '<footer><a href=#dsmk-cookies class=dsmkc-open-settings>Cookies</a></footer>' ), 'HTML minificado sin comillas en los atributos' );
+ok( '' === DSMKC_Audit::settings_access( '<style>.dsmkc-revisit{left:16px}.dsmkc-open-settings{color:red}</style><script>var c="dsmkc-open-settings",h="#dsmk-cookies";</script><a href="/politica-de-cookies/">Cookies</a><a class="x-dsmkc-open-settings-y" href="/dsmk-cookies">no</a>' ), 'No cuenta CSS, cadenas de JavaScript, el enlace a la política ni nombres parecidos' );
+
+require __DIR__ . '/fixture-site.php'; // Otras secciones cambian $GLOBALS['__http']: se repone la web simulada de [14].
+dsmkc_test_setup( array( 'doc_terminos' => 1 ) ); // Botón flotante activado (valor por defecto).
+$GLOBALS['__opts']['dsmkc_audits'] = array();
+$GLOBALS['__leak']                 = false;
+$GLOBALS['__settings_link']        = false;
+$a1  = DSMKC_Audit::run( 'manual' );
+$by1 = array_column( $a1['checks'], null, 'id' );
+ok( 1 === $a1['totals']['access_button'] && 0 === $a1['totals']['without_access'] && 'boton' === $a1['pages'][0]['settings_access'] && 'boton' === DSMKC_Audit::access_mode( $a1['totals'] ), 'Con el botón flotante: acceso por botón en todas las páginas' );
+ok( 'ok' === $by1['settings_access']['status'] && false !== strpos( $by1['settings_access']['detail'], 'Botón flotante' ) && 'cookies' === $by1['settings_access']['group'], 'Comprobación «Acceso permanente al panel» en verde, con la evidencia' );
+ok( false !== strpos( DSMKC_Report::declaration_text( $a1 ), 'en cualquier momento desde un botón permanente y desde la propia política, eliminando' ), 'Declaración con botón: mismo texto que antes de la 2.4.3' );
+
+dsmkc_test_setup( array( 'doc_terminos' => 1, 'revisit_mostrar' => 0 ) ); // Botón apagado y sin enlace en el pie.
+$a2  = DSMKC_Audit::run( 'manual' );
+$by2 = array_column( $a2['checks'], null, 'id' );
+$d2  = DSMKC_Report::declaration_text( $a2 );
+ok( 1 === $a2['totals']['without_access'] && 'parcial' === DSMKC_Audit::access_mode( $a2['totals'] ) && 'warn' === $by2['settings_access']['status'], 'Botón apagado y sin enlace en el pie: «Revisar»' );
+ok( false === strpos( $d2, 'botón permanente' ) && false === strpos( $d2, 'enlace permanente' ) && false !== strpos( $d2, 'en cualquier momento desde la propia política de cookies, eliminando' ), 'La declaración ya no afirma un botón que la web no tiene: solo la política' );
+ok( $a2['score'] < $a1['score'], 'Sin acceso permanente baja la puntuación' );
+
+$GLOBALS['__settings_link'] = true; // Botón apagado y enlace en el pie.
+$a3  = DSMKC_Audit::run( 'manual' );
+$by3 = array_column( $a3['checks'], null, 'id' );
+$d3  = DSMKC_Report::declaration_text( $a3 );
+ok( 1 === $a3['totals']['access_link'] && 0 === $a3['totals']['without_access'] && 'enlace' === DSMKC_Audit::access_mode( $a3['totals'] ) && 'ok' === $by3['settings_access']['status'] && false !== strpos( $by3['settings_access']['detail'], '#dsmk-cookies' ), 'Botón apagado y enlace en el pie: en verde, por enlace' );
+ok( false === strpos( $d3, 'botón permanente' ) && false !== strpos( $d3, 'desde un enlace permanente presente en todas las páginas y desde la propia política' ), 'Declaración: «enlace permanente», no «botón permanente»' );
+$GLOBALS['__settings_link'] = false;
+
+ok( 'mixto' === DSMKC_Audit::access_mode( array( 'access_button' => 2, 'access_link' => 1, 'without_access' => 0 ) ) && 'parcial' === DSMKC_Audit::access_mode( array( 'access_button' => 2, 'access_link' => 0, 'without_access' => 1 ) ) && '' === DSMKC_Audit::access_mode( array( 'access_button' => 0, 'access_link' => 0, 'without_access' => 0 ) ), 'Modos mixto, parcial y sin páginas válidas' );
+
+// Auditorías guardadas antes de la 2.4.3: no tienen el dato.
+$old = $a3;
+unset( $old['totals']['access_button'], $old['totals']['access_link'], $old['totals']['without_access'], $old['pages'][0]['settings_access'] );
+ok( '' === DSMKC_Audit::access_mode( $old['totals'] ) && '' === DSMKC_Audit::access_label( $old['totals'] ) && false !== strpos( DSMKC_Report::declaration_text( $old ), 'desde la propia política de cookies' ), 'Auditoría anterior a la 2.4.3 con el botón apagado: sin dato, la declaración solo cita la política' );
+$ids21 = wp_list_pluck( DSMKC_Audit::checks( array( 'totals' => $old['totals'], 'env' => $a3['env'], 'ssl' => $a3['ssl'] ) ), 'id' );
+ok( ! in_array( 'settings_access', $ids21, true ), 'Sin dato no se inventa la comprobación' );
+dsmkc_test_setup( array( 'doc_terminos' => 1 ) );
+ok( false !== strpos( DSMKC_Report::declaration_text( $old ), 'desde un botón permanente' ) && false !== strpos( DSMKC_Report::declaration_text(), 'desde un botón permanente' ), 'Sin dato y con el botón activado: se mantiene «botón permanente» (también sin auditoría)' );
+$informe = (string) file_get_contents( sys_get_temp_dir() . '/dsmkc-informe.html' ); // Lo generó [14], con el botón activado.
+ok( false !== strpos( $informe, 'Acceso al panel' ) && false !== strpos( $informe, 'Acceso permanente al panel (páginas analizadas)' ) && false !== strpos( $informe, 'Botón flotante en la única página analizada.' ) && false !== strpos( $informe, 'El banner está en todas las páginas' ), 'Informe: columna «Acceso al panel», fila con la evidencia y etiqueta del banner corregida' );
+dsmkc_test_setup();
+
+/* ------------------------------------------------------------------ */
 $total = $GLOBALS['pass'] + count( $GLOBALS['fail'] );
 echo "\nResultado: {$GLOBALS['pass']}/{$total} correctas\n";
 if ( $GLOBALS['fail'] ) {

@@ -1,5 +1,26 @@
 # Registro de pruebas — DSMK Legal
 
+## v2.4.3 — 2026-12-03
+
+| Suite | Resultado |
+|---|---|
+| `php tests/php/run-tests.php` | **262/262** (Linux, PHP 8.3) |
+| `node tests/e2e/consent.e2e.js` | **46/46** (Chrome del sistema, `--no-sandbox`). El cambio no toca el JS del banner. |
+
+**Nuevas [21]: acceso permanente al panel de cookies (18 pruebas).**
+
+| Qué se prueba | Comprobaciones |
+|---|---|
+| Detección en el HTML | Botón flotante; enlace a `#dsmk-cookies` y a `#dsmkc-ajustes`; clase `dsmkc-open-settings` en cualquier elemento; atributos sin comillas (HTML minificado). No cuentan el CSS, las cadenas de JavaScript, el enlace a la política ni nombres de clase parecidos. |
+| Auditoría con botón | Acceso por botón en todas las páginas; comprobación `settings_access` en verde, con la evidencia; la declaración conserva el texto de versiones anteriores. |
+| Botón apagado, sin enlace | «Revisar»; la declaración no menciona ni botón ni enlace, solo la política; baja la puntuación. |
+| Botón apagado, enlace en el pie | En verde, por enlace; la declaración dice «enlace permanente» y no «botón permanente». |
+| Modos | Mixto, parcial y sin páginas válidas. |
+| Auditorías anteriores | Sin el dato no se añade la comprobación; la declaración se guía por el ajuste (botón activado: como antes; apagado: solo la política). |
+| Informe | Columna «Acceso al panel», fila con la evidencia y etiqueta «El banner está en todas las páginas». |
+
+**Adaptada:** la web simulada (`tests/php/fixture-site.php`) pinta el botón flotante si el ajuste está activado y, con `$GLOBALS['__settings_link']`, un enlace `#dsmk-cookies` en el pie.
+
 ## v2.4.2 — 2026-11-26
 
 | Suite | Resultado |

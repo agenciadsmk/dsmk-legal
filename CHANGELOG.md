@@ -2,6 +2,29 @@
 
 Formato: versión semántica (MAYOR.MENOR.PARCHE). Cada entrada indica qué cambia, por qué y qué pruebas se pasaron (detalle en `TESTS.md`).
 
+## [2.4.3] — 2026-12-03
+
+### Corregido
+- **El informe afirmaba un «botón permanente» aunque el botón flotante estuviera desactivado.**
+  - **Síntoma:** en santosysanchez.es el botón flotante está apagado y el panel se abre con un enlace «Configurar cookies» en el pie. La declaración técnica decía que el consentimiento se revoca «desde un botón permanente» y, en el apartado del banner, el mismo informe ponía «Botón permanente: No».
+  - **Causa:** la frase de `DSMKC_Report::declaration_text()` era fija. Además, ninguna comprobación miraba si las páginas ofrecen de verdad un acceso al panel: `revoke` se fiaba del ajuste y `banner_all`, pese a su nombre («El banner y el botón para cambiar el consentimiento…»), solo buscaba el contenedor del banner.
+  - **Solución:** la auditoría busca en el HTML de cada página, tal como lo recibe un visitante, el botón flotante o un elemento que abra el panel (`DSMKC_Audit::settings_access()`): enlace a `#dsmk-cookies` o `#dsmkc-ajustes`, o clase `dsmkc-open-settings`, los mismos que escucha `dsmkc-consent.js`. La declaración (`DSMKC_Report::access_phrase()`) dice «desde un botón permanente», «desde un enlace permanente presente en todas las páginas» o solo «desde la propia política de cookies», según lo visto. Con el botón en todas las páginas, el texto es el de siempre.
+  - **Auditorías anteriores a esta versión:** no guardaron el dato. Su informe muestra «Sin dato» y la declaración se guía por el ajuste: con el botón activado, como antes; con el botón apagado, solo cita la política.
+
+### Añadido
+- **Comprobación «Acceso permanente al panel de cookies desde todas las páginas»** (`settings_access`; área «Cookies y consentimiento»; RGPD art. 7.3 · AEPD). En verde si todas las páginas analizadas tienen botón o enlace. «Revisar» si alguna no tiene ninguno; no es «No cumple» porque la política de cookies, enlazada desde todas las páginas, sigue abriendo el panel.
+- **Informe:** columna «Acceso al panel» en el escaneo por página (botón, enlace o ninguno) y fila «Acceso permanente al panel (páginas analizadas)» en el apartado del banner.
+
+### Cambiado
+- La comprobación `banner_all` se llama «El banner está en todas las páginas», que es lo que comprueba. En el informe, la fila del ajuste pasa a «Botón flotante para cambiar el consentimiento».
+- **Efecto en webs instaladas:** una web con el botón flotante apagado y sin enlace al panel en el pie tendrá una comprobación más «a revisar» en su próxima auditoría. El resto gana una comprobación en verde. No cambia nada del banner, del bloqueo ni de los textos legales.
+
+### Notas
+- `languages/dsmk-legal.pot`: en el repositorio solo cambia la cabecera; `bin/build.sh` lo regenera completo al publicar.
+
+### Pruebas
+- Sección [21] nueva (18 pruebas). Total: 262/262. Detalle y staging en `TESTS.md`.
+
 ## [2.4.2] — 2026-11-26
 
 ### Añadido
