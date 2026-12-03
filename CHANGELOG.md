@@ -11,19 +11,22 @@ Formato: versión semántica (MAYOR.MENOR.PARCHE). Cada entrada indica qué camb
   - **Solución:** la auditoría busca en el HTML de cada página, tal como lo recibe un visitante, el botón flotante o un elemento que abra el panel (`DSMKC_Audit::settings_access()`): enlace a `#dsmk-cookies` o `#dsmkc-ajustes`, o clase `dsmkc-open-settings`, los mismos que escucha `dsmkc-consent.js`. La declaración (`DSMKC_Report::access_phrase()`) dice «desde un botón permanente», «desde un enlace permanente presente en todas las páginas» o solo «desde la propia política de cookies», según lo visto. Con el botón en todas las páginas, el texto es el de siempre.
   - **Auditorías anteriores a esta versión:** no guardaron el dato. Su informe muestra «Sin dato» y la declaración se guía por el ajuste: con el botón activado, como antes; con el botón apagado, solo cita la política.
 
+- **Informe: los dos párrafos del texto del banner salían pegados** («…Google Ireland Limited.Puedes aceptarlas todas…»). Se quitaban las etiquetas sin dejar separación; ahora cada párrafo va en su línea.
+
 ### Añadido
 - **Comprobación «Acceso permanente al panel de cookies desde todas las páginas»** (`settings_access`; área «Cookies y consentimiento»; RGPD art. 7.3 · AEPD). En verde si todas las páginas analizadas tienen botón o enlace. «Revisar» si alguna no tiene ninguno; no es «No cumple» porque la política de cookies, enlazada desde todas las páginas, sigue abriendo el panel.
 - **Informe:** columna «Acceso al panel» en el escaneo por página (botón, enlace o ninguno) y fila «Acceso permanente al panel (páginas analizadas)» en el apartado del banner.
 
 ### Cambiado
 - La comprobación `banner_all` se llama «El banner está en todas las páginas», que es lo que comprueba. En el informe, la fila del ajuste pasa a «Botón flotante para cambiar el consentimiento».
+- **Informe:** el formato del banner sale con su nombre («Caja flotante abajo a la izquierda») y no con la clave del ajuste (`caja_izquierda`).
 - **Efecto en webs instaladas:** una web con el botón flotante apagado y sin enlace al panel en el pie tendrá una comprobación más «a revisar» en su próxima auditoría. El resto gana una comprobación en verde. No cambia nada del banner, del bloqueo ni de los textos legales.
 
 ### Notas
 - `languages/dsmk-legal.pot`: en el repositorio solo cambia la cabecera; `bin/build.sh` lo regenera completo al publicar.
 
 ### Pruebas
-- Sección [21] nueva (18 pruebas). Total: 262/262. Detalle y staging en `TESTS.md`.
+- Sección [21] nueva (20 pruebas). Total: 264/264. Detalle y staging en `TESTS.md`.
 
 ## [2.4.2] — 2026-11-26
 

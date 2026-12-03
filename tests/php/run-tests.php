@@ -886,6 +886,8 @@ dsmkc_test_setup( array( 'doc_terminos' => 1 ) );
 ok( false !== strpos( DSMKC_Report::declaration_text( $old ), 'desde un botón permanente' ) && false !== strpos( DSMKC_Report::declaration_text(), 'desde un botón permanente' ), 'Sin dato y con el botón activado: se mantiene «botón permanente» (también sin auditoría)' );
 $informe = (string) file_get_contents( sys_get_temp_dir() . '/dsmkc-informe.html' ); // Lo generó [14], con el botón activado.
 ok( false !== strpos( $informe, 'Acceso al panel' ) && false !== strpos( $informe, 'Acceso permanente al panel (páginas analizadas)' ) && false !== strpos( $informe, 'Botón flotante en la única página analizada.' ) && false !== strpos( $informe, 'El banner está en todas las páginas' ), 'Informe: columna «Acceso al panel», fila con la evidencia y etiqueta del banner corregida' );
+ok( false === strpos( $informe, 'Limited.Puedes' ) && false !== strpos( $informe, "Limited.\nPuedes aceptarlas todas" ), 'Informe: los dos párrafos del texto del banner van en líneas distintas, no pegados' );
+ok( false !== strpos( $informe, '<td>Caja flotante abajo a la izquierda</td>' ) && false === strpos( $informe, '<td>caja_izquierda</td>' ), 'Informe: el formato del banner sale con su nombre, no con la clave del ajuste' );
 dsmkc_test_setup();
 
 /* ------------------------------------------------------------------ */

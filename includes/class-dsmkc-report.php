@@ -357,6 +357,14 @@ final class DSMKC_Report {
 		// 2.4.3: acceso al panel de cookies visto en las páginas.
 		$access_names = array( 'boton' => __( 'botón', 'dsmk-legal' ), 'enlace' => __( 'enlace', 'dsmk-legal' ), '' => __( 'ninguno', 'dsmk-legal' ) );
 		$access_label = DSMKC_Audit::access_label( (array) $tot );
+		// 2.4.3: el formato del banner con su nombre, no con la clave del ajuste. Mismos textos que el esquema.
+		$formats      = array(
+			'barra_inferior' => __( 'Barra inferior a todo el ancho', 'dsmk-legal' ),
+			'barra_superior' => __( 'Barra superior a todo el ancho', 'dsmk-legal' ),
+			'caja_izquierda' => __( 'Caja flotante abajo a la izquierda', 'dsmk-legal' ),
+			'caja_derecha'   => __( 'Caja flotante abajo a la derecha', 'dsmk-legal' ),
+			'modal'          => __( 'Ventana centrada', 'dsmk-legal' ),
+		);
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
 		?>
@@ -506,11 +514,11 @@ final class DSMKC_Report {
 
 <h2><?php esc_html_e( '6. Banner y gestión del consentimiento', 'dsmk-legal' ); ?></h2>
 <div class="box"><strong><?php echo esc_html( $t['title'] ); ?></strong>
-<?php echo esc_html( trim( wp_strip_all_tags( $t['text'] ) ) ); ?>
+<?php echo esc_html( trim( wp_strip_all_tags( str_replace( '</p>', "</p>\n", $t['text'] ) ) ) ); // 2.4.3: sin el salto, los párrafos del banner salían pegados («Limited.Puedes»). ?>
 
 [ <?php echo esc_html( $t['accept'] ); ?> ]  [ <?php echo esc_html( $t['reject'] ); ?> ]  [ <?php echo esc_html( $t['settings'] ); ?> ]</div>
 <table class="meta small">
-	<tr><td><?php esc_html_e( 'Formato', 'dsmk-legal' ); ?></td><td><?php echo esc_html( $s['banner_posicion'] ); ?></td></tr>
+	<tr><td><?php esc_html_e( 'Formato', 'dsmk-legal' ); ?></td><td><?php echo esc_html( isset( $formats[ $s['banner_posicion'] ] ) ? $formats[ $s['banner_posicion'] ] : $s['banner_posicion'] ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Aceptar y rechazar con el mismo diseño', 'dsmk-legal' ); ?></td><td><?php esc_html_e( 'Sí (fijo, no configurable)', 'dsmk-legal' ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Casillas premarcadas', 'dsmk-legal' ); ?></td><td><?php esc_html_e( 'No', 'dsmk-legal' ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Botón flotante para cambiar el consentimiento', 'dsmk-legal' ); ?></td><td><?php echo esc_html( $yesno( $s['revisit_mostrar'] ) ); ?></td></tr>
