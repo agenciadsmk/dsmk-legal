@@ -1,5 +1,34 @@
 # Registro de pruebas — DSMK Legal
 
+## v2.4.3 — 2026-12-03
+
+| Suite | Resultado |
+|---|---|
+| `php tests/php/run-tests.php` | **264/264** (Linux, PHP 8.3) |
+| `node tests/e2e/consent.e2e.js` | **46/46** (Chrome del sistema, `--no-sandbox`). El cambio no toca el JS del banner. |
+
+**Nuevas [21]: acceso permanente al panel de cookies e informe (20 pruebas).**
+
+| Qué se prueba | Comprobaciones |
+|---|---|
+| Detección en el HTML | Botón flotante; enlace a `#dsmk-cookies` y a `#dsmkc-ajustes`; clase `dsmkc-open-settings` en cualquier elemento; atributos sin comillas (HTML minificado). No cuentan el CSS, las cadenas de JavaScript, el enlace a la política ni nombres de clase parecidos. |
+| Auditoría con botón | Acceso por botón en todas las páginas; comprobación `settings_access` en verde, con la evidencia; la declaración conserva el texto de versiones anteriores. |
+| Botón apagado, sin enlace | «Revisar»; la declaración no menciona ni botón ni enlace, solo la política; baja la puntuación. |
+| Botón apagado, enlace en el pie | En verde, por enlace; la declaración dice «enlace permanente» y no «botón permanente». |
+| Modos | Mixto, parcial y sin páginas válidas. |
+| Auditorías anteriores | Sin el dato no se añade la comprobación; la declaración se guía por el ajuste (botón activado: como antes; apagado: solo la política). |
+| Informe | Columna «Acceso al panel», fila con la evidencia y etiqueta «El banner está en todas las páginas». Los dos párrafos del texto del banner, en líneas distintas. El formato del banner, con su nombre. |
+
+**Adaptada:** la web simulada (`tests/php/fixture-site.php`) pinta el botón flotante si el ajuste está activado y, con `$GLOBALS['__settings_link']`, un enlace `#dsmk-cookies` en el pie.
+
+**Web real** (santosysanchez.es, WordPress 7.1.5, PHP 8.3.37, LiteSpeed Cache 7.9.4 con Redis, Rank Math, tema propio sin constructor, 03-12-2026): instalación de la 2.4.3 sobre la 2.4.2 con `wp plugin install --force`; se conservan los ajustes y el histórico.
+- **Con el botón flotante apagado y enlace en el pie** (2.4.2): 94/100 (21 ✔ / 3 ! / 0 ✘). La declaración decía «botón permanente» y el informe, «Botón permanente: No».
+- **Con el botón encendido** (2.4.3, auditoría desde el panel, «Solo desde el servidor»): **96/100 (23 ✔ / 2 ! / 0 ✘)**, 7 páginas. Comprobación nueva en verde: «Botón flotante en las 7 páginas analizadas». Las dos «a revisar» son el aviso legal y la privacidad con texto propio.
+- **Informe:** columna «Acceso al panel» con «botón» en las 7 páginas; fila «Acceso permanente al panel (páginas analizadas)»; formato «Caja flotante abajo a la izquierda»; el texto del banner con sus dos párrafos separados; declaración con «desde un botón permanente y desde la propia política».
+- El botón flotante abre el panel y Escape lo cierra. Sin errores en la consola. El registro de errores de PHP no recoge ninguno del plugin.
+
+**Pendiente:** escaneo desde el navegador («Ejecutar auditoría completa») y ventana de incógnito en la web real; el caso «botón apagado y enlace en el pie» solo está probado con la web simulada.
+
 ## v2.4.2 — 2026-11-26
 
 | Suite | Resultado |

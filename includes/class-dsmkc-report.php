@@ -17,6 +17,9 @@
  *     comprobaciones por área, escaneo por página, servicios y terceros,
  *     inventario de cookies, banner, registro de consentimientos, documentos,
  *     entorno técnico, histórico de auditorías y declaración de cumplimiento.
+ *   - Desde 2.4.3 el informe y la declaración describen el acceso al panel de
+ *     cookies que la auditoría ha visto en las páginas (botón flotante, enlace o
+ *     solo la política), no el que se supone por el ajuste.
  *   - Universal: sirve ante cualquier cliente, auditor u organismo; no está
  *     ligado a ningún programa de ayudas concreto.
  */
@@ -160,7 +163,7 @@ final class DSMKC_Report {
 			'id'     => 'revoke',
 			'label'  => __( 'Retirada del consentimiento en cualquier momento, tan fácil como darlo', 'dsmk-legal' ),
 			'status' => $s['revisit_mostrar'] || $auto ? 'ok' : 'warn',
-			'detail' => $s['revisit_mostrar'] ? __( 'Botón flotante permanente + enlace en la política. Al retirar se borran las cookies y se recarga.', 'dsmk-legal' ) : __( 'Botón flotante desactivado: asegúrate de enlazar «#dsmk-cookies» en el pie de todas las páginas.', 'dsmk-legal' ),
+			'detail' => $s['revisit_mostrar'] ? __( 'Botón flotante permanente + enlace en la política. Al retirar se borran las cookies y se recarga.', 'dsmk-legal' ) : __( 'Botón flotante desactivado: el panel debe abrirse con un enlace a «#dsmk-cookies» en el pie de todas las páginas. La auditoría lo comprueba página a página.', 'dsmk-legal' ),
 			'req'    => 'LSSI art. 22.2 · RGPD art. 7.3',
 		);
 
@@ -272,6 +275,8 @@ final class DSMKC_Report {
 	 * cualquier organismo, cliente o auditor).
 	 *
 	 * @since  2.1.0
+	 * @since  2.4.3 La frase sobre cómo revocar sale de `access_phrase()`: ya no afirma
+	 *               un botón permanente si la web no lo tiene.
 	 * @param  array|null $record Auditoría de referencia.
 	 * @return string Texto plano.
 	 */
@@ -279,13 +284,42 @@ final class DSMKC_Report {
 		$cookies_url = DSMKC_Legal::page_url( 'cookies' );
 		$date        = $record ? wp_date( 'd/m/Y', $record['date'] ) : wp_date( 'd/m/Y' );
 		return sprintf(
-			/* translators: 1: web, 2: URL política de cookies, 3: fecha, 4: ID de auditoría. */
-			__( 'En el sitio web %1$s está implantado un sistema de gestión del consentimiento de cookies que: (1) muestra en la primera capa un aviso con las opciones «Aceptar todas», «Rechazar todas» y «Configurar», con el mismo nivel de visibilidad; (2) bloquea técnicamente las cookies no técnicas y de terceros hasta que el usuario otorga su consentimiento expreso, sin instalar ninguna si las rechaza; (3) permite configurar el consentimiento por categorías y aceptarlo, denegarlo o revocarlo en cualquier momento desde un botón permanente y desde la propia política, eliminando las cookies afectadas; (4) conserva prueba de cada consentimiento; y (5) dispone de una política de cookies específica en %2$s con la definición y función de las cookies, su clasificación según origen, finalidad y plazo, la relación de cookies utilizadas con su titular (propia o de terceros), finalidad y plazo de conservación, y la forma de aceptar, denegar o revocar el consentimiento. Se adjunta informe técnico de auditoría de fecha %3$s (ref. %4$s).', 'dsmk-legal' ),
+			/* translators: 1: web, 2: URL política de cookies, 3: fecha, 4: ID de auditoría, 5: desde dónde se revoca (botón, enlace o política). */
+			__( 'En el sitio web %1$s está implantado un sistema de gestión del consentimiento de cookies que: (1) muestra en la primera capa un aviso con las opciones «Aceptar todas», «Rechazar todas» y «Configurar», con el mismo nivel de visibilidad; (2) bloquea técnicamente las cookies no técnicas y de terceros hasta que el usuario otorga su consentimiento expreso, sin instalar ninguna si las rechaza; (3) permite configurar el consentimiento por categorías y aceptarlo, denegarlo o revocarlo en cualquier momento %5$s, eliminando las cookies afectadas; (4) conserva prueba de cada consentimiento; y (5) dispone de una política de cookies específica en %2$s con la definición y función de las cookies, su clasificación según origen, finalidad y plazo, la relación de cookies utilizadas con su titular (propia o de terceros), finalidad y plazo de conservación, y la forma de aceptar, denegar o revocar el consentimiento. Se adjunta informe técnico de auditoría de fecha %3$s (ref. %4$s).', 'dsmk-legal' ),
 			home_url( '/' ),
 			$cookies_url ? $cookies_url : __( '[URL de la política de cookies]', 'dsmk-legal' ),
 			$date,
-			$record ? $record['id'] : '—'
+			$record ? $record['id'] : '—',
+			self::access_phrase( $record )
 		);
+	}
+
+	/**
+	 * Desde dónde puede el usuario cambiar o retirar el consentimiento, para la declaración.
+	 *
+	 * Se apoya en lo que la auditoría ha visto en las páginas. Si alguna no tiene botón ni
+	 * enlace, o si no hay dato (auditoría anterior a la 2.4.3) y el botón flotante está
+	 * desactivado, solo se afirma lo que el plugin garantiza siempre: la política de cookies.
+	 *
+	 * @since  2.4.3
+	 * @param  array|null $record Auditoría, o null.
+	 * @return string Frase que continúa «…revocarlo en cualquier momento».
+	 */
+	public static function access_phrase( $record = null ) {
+		$mode = is_array( $record ) && isset( $record['totals'] ) && is_array( $record['totals'] ) ? DSMKC_Audit::access_mode( $record['totals'] ) : '';
+		if ( '' === $mode ) {
+			$mode = DSMKC_Settings::get( 'revisit_mostrar' ) ? 'boton' : 'parcial';
+		}
+		switch ( $mode ) {
+			case 'boton':
+				return __( 'desde un botón permanente y desde la propia política', 'dsmk-legal' );
+			case 'enlace':
+				return __( 'desde un enlace permanente presente en todas las páginas y desde la propia política', 'dsmk-legal' );
+			case 'mixto':
+				return __( 'desde un botón o un enlace permanente presente en todas las páginas y desde la propia política', 'dsmk-legal' );
+			default:
+				return __( 'desde la propia política de cookies', 'dsmk-legal' );
+		}
 	}
 
 	/**
@@ -320,6 +354,17 @@ final class DSMKC_Report {
 			return $v ? __( 'Sí', 'dsmk-legal' ) : __( 'No', 'dsmk-legal' );
 		};
 		$color   = $r['score'] >= 90 ? '#166534' : ( $r['score'] >= 70 ? '#92400e' : '#b91c1c' );
+		// 2.4.3: acceso al panel de cookies visto en las páginas.
+		$access_names = array( 'boton' => __( 'botón', 'dsmk-legal' ), 'enlace' => __( 'enlace', 'dsmk-legal' ), '' => __( 'ninguno', 'dsmk-legal' ) );
+		$access_label = DSMKC_Audit::access_label( (array) $tot );
+		// 2.4.3: el formato del banner con su nombre, no con la clave del ajuste. Mismos textos que el esquema.
+		$formats      = array(
+			'barra_inferior' => __( 'Barra inferior a todo el ancho', 'dsmk-legal' ),
+			'barra_superior' => __( 'Barra superior a todo el ancho', 'dsmk-legal' ),
+			'caja_izquierda' => __( 'Caja flotante abajo a la izquierda', 'dsmk-legal' ),
+			'caja_derecha'   => __( 'Caja flotante abajo a la derecha', 'dsmk-legal' ),
+			'modal'          => __( 'Ventana centrada', 'dsmk-legal' ),
+		);
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
 		?>
@@ -410,13 +455,19 @@ final class DSMKC_Report {
 <?php if ( empty( $r['pages'] ) ) : ?>
 	<p class="muted"><?php esc_html_e( 'El detalle por página solo se conserva en las 10 auditorías más recientes.', 'dsmk-legal' ); ?></p>
 <?php else : ?>
-<table class="small"><thead><tr><th><?php esc_html_e( 'URL', 'dsmk-legal' ); ?></th><th>HTTP</th><th>ms</th><th><?php esc_html_e( 'Banner', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Rastreadores sin consentimiento', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Cookies del servidor', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Enlaces legales que faltan', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Formularios', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Servicios presentes', 'dsmk-legal' ); ?></th></tr></thead><tbody>
+<table class="small"><thead><tr><th><?php esc_html_e( 'URL', 'dsmk-legal' ); ?></th><th>HTTP</th><th>ms</th><th><?php esc_html_e( 'Banner', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Acceso al panel', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Rastreadores sin consentimiento', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Cookies del servidor', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Enlaces legales que faltan', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Formularios', 'dsmk-legal' ); ?></th><th><?php esc_html_e( 'Servicios presentes', 'dsmk-legal' ); ?></th></tr></thead><tbody>
 	<?php foreach ( $r['pages'] as $p ) : ?>
 		<tr>
 			<td><code><?php echo esc_html( (string) wp_parse_url( $p['url'], PHP_URL_PATH ) ); ?></code></td>
 			<td class="<?php echo $p['ok'] && $p['status'] < 400 ? 'ok' : 'fail'; ?>"><?php echo $p['ok'] ? (int) $p['status'] : esc_html( $p['error'] ); ?></td>
 			<td><?php echo (int) $p['ms']; ?></td>
 			<td class="<?php echo $p['banner'] ? 'ok' : 'fail'; ?>"><?php echo esc_html( $yesno( $p['banner'] ) ); ?></td>
+			<?php // 2.4.3: las auditorías anteriores no guardaron este dato. ?>
+			<?php if ( ! isset( $p['settings_access'] ) ) : ?>
+			<td class="muted">—</td>
+			<?php else : ?>
+			<td class="<?php echo '' === $p['settings_access'] ? 'warn' : 'ok'; ?>"><?php echo esc_html( isset( $access_names[ $p['settings_access'] ] ) ? $access_names[ $p['settings_access'] ] : $p['settings_access'] ); ?></td>
+			<?php endif; ?>
 			<td class="<?php echo $p['leaks'] ? 'fail' : 'ok'; ?>"><?php echo $p['leaks'] ? esc_html( implode( ', ', array_unique( wp_list_pluck( $p['leaks'], 'service' ) ) ) ) : '0'; ?></td>
 			<td><?php echo $p['cookies'] ? esc_html( implode( ', ', array_map( static function ( $n, $c ) { return $n . ' (' . $c . ')'; }, array_keys( $p['cookies'] ), $p['cookies'] ) ) ) : '—'; ?></td>
 			<td class="<?php echo $p['missing_links'] ? 'warn' : 'ok'; ?>"><?php echo $p['missing_links'] ? esc_html( implode( ', ', $p['missing_links'] ) ) : '—'; ?></td>
@@ -463,14 +514,15 @@ final class DSMKC_Report {
 
 <h2><?php esc_html_e( '6. Banner y gestión del consentimiento', 'dsmk-legal' ); ?></h2>
 <div class="box"><strong><?php echo esc_html( $t['title'] ); ?></strong>
-<?php echo esc_html( trim( wp_strip_all_tags( $t['text'] ) ) ); ?>
+<?php echo esc_html( trim( wp_strip_all_tags( str_replace( '</p>', "</p>\n", $t['text'] ) ) ) ); // 2.4.3: sin el salto, los párrafos del banner salían pegados («Limited.Puedes»). ?>
 
 [ <?php echo esc_html( $t['accept'] ); ?> ]  [ <?php echo esc_html( $t['reject'] ); ?> ]  [ <?php echo esc_html( $t['settings'] ); ?> ]</div>
 <table class="meta small">
-	<tr><td><?php esc_html_e( 'Formato', 'dsmk-legal' ); ?></td><td><?php echo esc_html( $s['banner_posicion'] ); ?></td></tr>
+	<tr><td><?php esc_html_e( 'Formato', 'dsmk-legal' ); ?></td><td><?php echo esc_html( isset( $formats[ $s['banner_posicion'] ] ) ? $formats[ $s['banner_posicion'] ] : $s['banner_posicion'] ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Aceptar y rechazar con el mismo diseño', 'dsmk-legal' ); ?></td><td><?php esc_html_e( 'Sí (fijo, no configurable)', 'dsmk-legal' ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Casillas premarcadas', 'dsmk-legal' ); ?></td><td><?php esc_html_e( 'No', 'dsmk-legal' ); ?></td></tr>
-	<tr><td><?php esc_html_e( 'Botón permanente para cambiar el consentimiento', 'dsmk-legal' ); ?></td><td><?php echo esc_html( $yesno( $s['revisit_mostrar'] ) ); ?></td></tr>
+	<tr><td><?php esc_html_e( 'Botón flotante para cambiar el consentimiento', 'dsmk-legal' ); ?></td><td><?php echo esc_html( $yesno( $s['revisit_mostrar'] ) ); ?></td></tr>
+	<tr><td><?php esc_html_e( 'Acceso permanente al panel (páginas analizadas)', 'dsmk-legal' ); ?></td><td><?php echo '' !== $access_label ? esc_html( $access_label ) : esc_html__( 'Sin dato: auditoría anterior a la versión 2.4.3.', 'dsmk-legal' ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Validez del consentimiento', 'dsmk-legal' ); ?></td><td><?php echo esc_html( DSMKC_Services::consent_duration_label() ); ?></td></tr>
 	<tr><td><?php esc_html_e( 'Revocación', 'dsmk-legal' ); ?></td><td><?php esc_html_e( 'Borra las cookies propias de las categorías retiradas y recarga la página', 'dsmk-legal' ); ?></td></tr>
 	<tr><td>Google Consent Mode v2</td><td><?php echo esc_html( $yesno( $s['consent_mode'] ) . ( $s['consent_mode_avanzado'] ? ' (' . __( 'avanzado', 'dsmk-legal' ) . ')' : ' (' . __( 'básico: sin etiquetas antes de consentir', 'dsmk-legal' ) . ')' ) ); ?></td></tr>

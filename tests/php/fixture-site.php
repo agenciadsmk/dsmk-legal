@@ -3,6 +3,8 @@
  * Web simulada para la auditoría: responde como WordPress con el plugin activo.
  * - Visitante: HTML filtrado por el bloqueador (salvo una fuga a propósito si $GLOBALS['__leak']).
  * - Escáner (cabecera X-DSMKC-Scan): HTML sin filtrar.
+ * - 2.4.3: el contenedor del banner lleva el botón flotante si el ajuste está activado, y el pie
+ *   un enlace «#dsmk-cookies» si $GLOBALS['__settings_link'].
  *
  * @package DSMK_Legal
  * @file    tests/php/fixture-site.php
@@ -19,8 +21,10 @@ $GLOBALS['__http'] = function ( $url, $args ) {
 		. '<form class="newsletter"><input type="email" name="email"><label><input type="checkbox"> Acepto la <a href="/privacy-policy/">política de privacidad</a></label></form>'
 		. '<form role="search"><input name="s"></form>'
 		. '<iframe src="https://www.youtube.com/embed/xyz"></iframe>'
-		. '</main><footer><a href="' . $GLOBALS['__home'] . '/aviso-legal/">Aviso legal</a> <a href="' . $GLOBALS['__home'] . '/politica-de-cookies/">Cookies</a></footer>'
-		. '<div id="dsmkc-root"></div></body></html>';
+		. '</main><footer><a href="' . $GLOBALS['__home'] . '/aviso-legal/">Aviso legal</a> <a href="' . $GLOBALS['__home'] . '/politica-de-cookies/">Cookies</a>'
+		. ( ! empty( $GLOBALS['__settings_link'] ) ? ' <a href="#dsmk-cookies" class="dsmkc-open-settings" role="button">Configurar cookies</a>' : '' )
+		. '</footer>'
+		. '<div id="dsmkc-root">' . ( DSMKC_Settings::get( 'revisit_mostrar' ) ? '<button type="button" class="dsmkc-revisit dsmkc-revisit--izquierda" data-dsmkc-action="settings" hidden></button>' : '' ) . '</div></body></html>';
 	$body = $scanner ? $raw : ( new DSMKC_Blocker() )->filter_html( $raw );
 	if ( ! $scanner && $GLOBALS['__leak'] ) {
 		$body = str_replace( '</body>', '<script src="https://connect.facebook.net/en_US/fbevents.js"></script></body>', $body );
