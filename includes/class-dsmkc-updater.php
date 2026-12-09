@@ -79,7 +79,7 @@ class DSMKC_Updater {
 	 *
 	 * @var string
 	 */
-	const PUBLIC_KEY = '';
+	const PUBLIC_KEY = 'p8WMRQ3rg8c9xqggBSkMNVWODzMX938tYpoo1HUyuKg=';
 
 	/** @var int Caché de una respuesta correcta (segundos). */
 	const TTL_OK = 43200;

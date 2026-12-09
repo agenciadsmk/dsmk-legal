@@ -2,6 +2,16 @@
 
 Formato: versión semántica (MAYOR.MENOR.PARCHE). Cada entrada indica qué cambia, por qué y qué pruebas se pasaron (detalle en `TESTS.md`).
 
+## [2.4.4] — 2026-12-09
+
+### Añadido
+- **Clave pública de firma de las actualizaciones** en `DSMKC_Updater::PUBLIC_KEY` (`p8WMRQ3rg8c9xqggBSkMNVWODzMX938tYpoo1HUyuKg=`), generada con `bin/make-signing-key.php`. La privada solo está en el secreto `UPDATE_SIGNING_KEY` y en el gestor de contraseñas de DSMK.
+  - **Por qué:** hasta la 2.4.3 la clave estaba vacía. La publicación se negaba a firmar y el plugin no aceptaba ninguna actualización. Esta es la primera versión que se publica en GitHub Releases y GitHub Pages.
+  - **Efecto en webs instaladas:** las que tienen la 2.4.3 o anteriores se actualizan a mano **una sola vez** con el ZIP de esta versión. Las siguientes llegan solas.
+
+### Notas
+- Sin cambios de funcionamiento respecto a la 2.4.3: banner, bloqueo, textos legales y auditoría son los mismos.
+
 ## [2.4.3] — 2026-12-03
 
 ### Corregido

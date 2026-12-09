@@ -1,5 +1,15 @@
 # Registro de pruebas — DSMK Legal
 
+## v2.4.4 — 2026-12-09
+
+| Suite | Resultado |
+|---|---|
+| `php tests/php/run-tests.php` | **262/262** (Codespace, PHP 8.3.6). Con `PUBLIC_KEY` rellena se ejecutan también las pruebas de clave real. |
+
+**Cambio:** solo la clave pública de firma y el número de versión. Sin cambios de código respecto a la 2.4.3.
+
+**Pendiente:** comprobar en una web real que el aviso de actualización aparece con la siguiente versión publicada.
+
 ## v2.4.3 — 2026-12-03
 
 | Suite | Resultado |
