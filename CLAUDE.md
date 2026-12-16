@@ -1,5 +1,11 @@
 # CLAUDE.md — DSMK Legal
 
+> **Para ponerse al día sin contexto previo:** todo lo que hace falta para retomar este repositorio
+> está dentro de él, no en un chat ni en un proyecto de Claude. Empieza por
+> `documentacion/ORDEN-DEL-DIA.md` («se retoma por aquí»), la última nota de `entregas/` y el
+> `CHANGELOG.md`. El mapa de todos los repositorios de DSMK está en `LEEME-PRIMERO.md` del
+> `Protocolo_DSMK` (su decisión 0018).
+
 Contexto y reglas para trabajar este plugin con IA (o a mano) sin romper el cumplimiento legal ni la calidad. **Léelo entero antes de tocar código.**
 
 ## Qué es
